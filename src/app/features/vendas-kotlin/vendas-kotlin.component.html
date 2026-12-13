@@ -1,0 +1,230 @@
+<div class="vendas-container">
+  <!-- CABEÇALHO -->
+  <header class="page-header">
+    <div>
+      <h1>
+        <i class="pi pi-shopping-cart"></i>
+        Vendas Kotlin
+      </h1>
+
+      <p>Cadastro e gerenciamento de vendas</p>
+    </div>
+
+    <p-tag value="Kotlin / JVM" severity="info" />
+  </header>
+
+  <!-- INDICADORES -->
+  <section class="indicadores">
+    <div class="indicador">
+      <i class="pi pi-shopping-bag"></i>
+
+      <div>
+        <span>Total de vendas</span>
+        <strong>{{ totalRegistros() }}</strong>
+      </div>
+    </div>
+
+    <div class="indicador">
+      <i class="pi pi-server"></i>
+
+      <div>
+        <span>Tecnologia backend</span>
+        <strong>Kotlin</strong>
+      </div>
+    </div>
+
+    <div class="indicador">
+      <i class="pi pi-database"></i>
+
+      <div>
+        <span>Persistência</span>
+        <strong>PostgreSQL</strong>
+      </div>
+    </div>
+  </section>
+
+  <!-- CADASTRO -->
+  <p-card header="Nova venda">
+    <form #formVenda="ngForm" (ngSubmit)="cadastrar()">
+      <div class="form-grid">
+        <div class="campo">
+          <label for="tipoVenda"> Tipo de venda </label>
+
+          <p-select
+            inputId="tipoVenda"
+            name="tipoVenda"
+            [options]="tiposVenda"
+            [(ngModel)]="tipoVenda"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Selecione o tipo"
+            [disabled]="salvando()"
+            [required]="true"
+            styleClass="select-full"
+          />
+        </div>
+
+        <div class="campo">
+          <label for="formaPagamento"> Forma de pagamento </label>
+
+          <p-select
+            inputId="formaPagamento"
+            name="formaPagamento"
+            [options]="formasPagamento"
+            [(ngModel)]="formaPagamento"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Selecione o pagamento"
+            [disabled]="salvando()"
+            [required]="true"
+            styleClass="select-full"
+          />
+        </div>
+      </div>
+
+      <!-- MENSAGEM DE SUCESSO -->
+      @if (mensagemSucesso()) {
+        <div class="mensagem sucesso" role="status">
+          <i class="pi pi-check-circle"></i>
+
+          {{ mensagemSucesso() }}
+        </div>
+      }
+
+      <!-- ERRO DE CADASTRO -->
+      @if (erroCadastro()) {
+        <div class="mensagem erro" role="alert">
+          <i class="pi pi-exclamation-circle"></i>
+
+          {{ erroCadastro() }}
+        </div>
+      }
+
+      <!-- BOTÕES -->
+      <div class="form-acoes">
+        <p-button
+          label="Limpar"
+          icon="pi pi-eraser"
+          severity="secondary"
+          [outlined]="true"
+          type="button"
+          [disabled]="salvando()"
+          (onClick)="limparFormulario()"
+        />
+
+        <p-button
+          label="Cadastrar venda"
+          icon="pi pi-plus"
+          severity="success"
+          type="submit"
+          [loading]="salvando()"
+          [disabled]="formVenda.invalid || salvando()"
+        />
+      </div>
+    </form>
+  </p-card>
+
+  <!-- LISTAGEM -->
+  <p-card>
+    <ng-template #header>
+      <div class="listagem-header">
+        <div>
+          <h2>
+            <i class="pi pi-list"></i>
+            Vendas cadastradas
+          </h2>
+
+          <span> Consulte os registros persistidos no backend </span>
+        </div>
+
+        <p-button
+          label="Atualizar"
+          icon="pi pi-refresh"
+          severity="secondary"
+          [outlined]="true"
+          [loading]="carregando()"
+          (onClick)="listar()"
+        />
+      </div>
+    </ng-template>
+
+    @if (erroListagem()) {
+      <div class="mensagem erro" role="alert">
+        <i class="pi pi-exclamation-triangle"></i>
+
+        {{ erroListagem() }}
+      </div>
+    }
+
+    <p-table
+      [value]="vendas()"
+      [lazy]="true"
+      [lazyLoadOnInit]="false"
+      [paginator]="true"
+      [first]="primeiraLinha()"
+      [rows]="tamanhoPagina()"
+      [totalRecords]="totalRegistros()"
+      [rowsPerPageOptions]="[5, 10, 20, 50]"
+      [loading]="carregando()"
+      [showCurrentPageReport]="true"
+      [scrollable]="true"
+      [tableStyle]="{ 'min-width': '42rem' }"
+      currentPageReportTemplate="Exibindo {first} a {last} de {totalRecords} vendas"
+      dataKey="id"
+      (onLazyLoad)="listar($event)"
+    >
+      <ng-template #header>
+        <tr>
+          <th>ID</th>
+          <th>Tipo de venda</th>
+          <th>Forma de pagamento</th>
+          <th>Data da venda</th>
+        </tr>
+      </ng-template>
+
+      <ng-template #body let-venda>
+        <tr>
+          <td class="coluna-id">#{{ venda.id }}</td>
+
+          <td>
+            <p-tag
+              [value]="getTipoVenda(venda.tipoVenda)"
+              [severity]="venda.tipoVenda === 'BALCAO' ? 'info' : 'warn'"
+            />
+          </td>
+
+          <td>
+            <p-tag
+              [value]="getFormaPagamento(venda.formaPagamento)"
+              [severity]="venda.formaPagamento === 'PIX' ? 'success' : 'secondary'"
+            />
+          </td>
+
+          <td>
+            {{ venda.dataVenda | date: 'dd/MM/yyyy HH:mm:ss' }}
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template #emptymessage>
+        <tr>
+          <td colspan="4">
+            <div class="estado-vazio">
+              <i class="pi pi-inbox"></i>
+
+              @if (erroListagem()) {
+                <strong>Não foi possível carregar as vendas</strong>
+              } @else {
+                <strong>Nenhuma venda cadastrada</strong>
+
+                <span> Cadastre uma venda utilizando o formulário acima. </span>
+              }
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+
+  <footer class="page-footer">Angular 20 · Spring Boot · Java 25 · Kotlin · PostgreSQL</footer>
+</div>

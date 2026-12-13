@@ -43,7 +43,7 @@
       <i class="pi" [ngClass]="documentosOpen ? 'pi-chevron-down' : 'pi-chevron-right'"> </i>
     </button>
 
-    @if (documentosOpen) {
+    @if (documentosOpen) { @if (documentosOpen) {
 
     <div class="ml-9 mt-1 space-y-1">
       <a routerLink="/documentos" class="block py-1 text-sm text-white/80 hover:text-cyan-300">
@@ -53,9 +53,17 @@
       <a routerLink="/templates" class="block py-1 text-sm text-white/80 hover:text-cyan-300">
         Templates
       </a>
+
+      <a
+        routerLink="/vendas-kotlin"
+        routerLinkActive="text-cyan-300"
+        class="block py-1 text-sm text-white/80 hover:text-cyan-300"
+      >
+        Vendas Kotlin
+      </a>
     </div>
 
-    }
+    } }
 
     <!-- USUÁRIOS -->
     <a

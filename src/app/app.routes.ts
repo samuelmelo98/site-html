@@ -100,6 +100,17 @@ export const routes: Routes = [
       import('./features/ordem-servico/ordem-servico.routes').then((m) => m.ORDEM_SERVICO_ROUTES),
   },
 
+  {
+    path: 'vendas-kotlin',
+    loadComponent: () =>
+      import('./features/vendas-kotlin/vendas-kotlin.component').then(
+        (m) => m.VendasKotlinComponent,
+      ),
+    data: {
+      title: 'Vendas Kotlin',
+    },
+  },
+
   /*
    * ROTA PADRÃO
    */
