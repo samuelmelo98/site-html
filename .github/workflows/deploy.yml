@@ -1,99 +1,295 @@
 
 name: Deploy Kubernetes
 
+# ============================================================
+# DISPARO DO WORKFLOW
+# ============================================================
+# Permite iniciar manualmente o deploy pelo GitHub Actions,
+# informando a versão que será utilizada na imagem Docker.
+
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Versão'
+        description: 'Versão da imagem (ex.: 6.16.0)'
         required: true
-        default: 'latest'
+        type: string
+
+# ============================================================
+# PERMISSÕES DO GITHUB ACTIONS
+# ============================================================
 
 permissions:
-  contents: write
+  # Permite ler o código-fonte da aplicação
+  contents: read
+
+  # Permite publicar imagens no GitHub Container Registry
   packages: write
+
+# ============================================================
+# JOB DE BUILD E DEPLOY
+# ============================================================
 
 jobs:
   deploy:
+
+    # Utiliza o servidor próprio como runner
     runs-on: self-hosted
+
+    # Define o Bash como interpretador dos comandos
+    defaults:
+      run:
+        shell: bash
 
     steps:
 
-      # 🔹 checkout código
+      # ======================================================
+      # 1. CHECKOUT DO CÓDIGO-FONTE
+      # ======================================================
+      # Baixa o código da aplicação referente à branch
+      # selecionada na execução do workflow.
+
       - name: Checkout app
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      # 🔹 variáveis
-      - name: Definir variáveis
+      # ======================================================
+      # 2. VALIDAÇÃO DA BRANCH
+      # ======================================================
+      # Impede que uma branch de desenvolvimento seja
+      # implantada acidentalmente no ambiente de produção.
+
+      - name: Validar branch
         run: |
-          APP_NAME=$(basename $GITHUB_REPOSITORY)
-          IMAGE=ghcr.io/${{ github.repository }}:${{ github.event.inputs.version }}
+          set -euo pipefail
 
-          echo "APP_NAME=$APP_NAME" >> $GITHUB_ENV
-          echo "IMAGE=$IMAGE" >> $GITHUB_ENV
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "Deploy de produção permitido apenas pela main."
+            exit 1
+          fi
 
-      # 🔹 build imagem docker
+      # ======================================================
+      # 3. DEFINIÇÃO DAS VARIÁVEIS DA RELEASE
+      # ======================================================
+      # Obtém as informações utilizadas tanto na publicação
+      # da imagem Docker quanto na compilação do Angular.
+      #
+      # APP_NAME:       Nome do repositório/aplicação
+      # APP_VERSION:    Versão informada no GitHub Actions
+      # APP_COMMIT:     Identificador do commit Git
+      # APP_BUILD_TIME: Data e hora do build em UTC
+      # IMAGE:          Endereço completo da imagem Docker
+
+      - name: Definir variáveis
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+
+        run: |
+          set -euo pipefail
+
+          APP_NAME=$(basename "$GITHUB_REPOSITORY")
+          VERSION="$INPUT_VERSION"
+          COMMIT=$(git rev-parse --short HEAD)
+          BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+
+          # Valida o formato da versão.
+          # Exemplos aceitos:
+          # 6.16.0
+          # 6.16.1
+          # 6.16.0-beta
+          # 6.16.0-rc.1
+
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]]; then
+            echo "Versão inválida: $VERSION"
+            exit 1
+          fi
+
+          # O Docker permite tags de até 128 caracteres.
+          if [[ ${#VERSION} -gt 128 ]]; then
+            echo "A versão excede o tamanho permitido."
+            exit 1
+          fi
+
+          # Converte o endereço do repositório para minúsculas,
+          # conforme o padrão utilizado pelo registry Docker.
+          REPOSITORY="${GITHUB_REPOSITORY,,}"
+
+          # Monta o endereço completo da imagem.
+          IMAGE="ghcr.io/${REPOSITORY}:${VERSION}"
+
+          # Disponibiliza as variáveis para os próximos steps.
+          echo "APP_NAME=$APP_NAME" >> "$GITHUB_ENV"
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "APP_COMMIT=$COMMIT" >> "$GITHUB_ENV"
+          echo "APP_BUILD_TIME=$BUILD_TIME" >> "$GITHUB_ENV"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+          # Exibe as informações no log do GitHub Actions.
+          echo "========================================"
+          echo "Aplicação: $APP_NAME"
+          echo "Versão: $VERSION"
+          echo "Commit: $COMMIT"
+          echo "Build: $BUILD_TIME"
+          echo "Imagem: $IMAGE"
+          echo "========================================"
+
+      # ======================================================
+      # 4. BUILD DA IMAGEM DOCKER
+      # ======================================================
+      # Envia os metadados para o Dockerfile através de ARG.
+      #
+      # O Dockerfile repassa essas informações para o Angular,
+      # que incorpora os valores ao JavaScript compilado.
+      #
+      # As labels OCI também armazenam os metadados na imagem,
+      # permitindo consultas posteriores com docker inspect.
+
       - name: Build Docker
         run: |
-          docker build -t $IMAGE .
+          set -euo pipefail
 
-      # 🔐 login GHCR
+          docker build \
+            --build-arg APP_VERSION="$APP_VERSION" \
+            --build-arg APP_COMMIT="$APP_COMMIT" \
+            --build-arg APP_BUILD_TIME="$APP_BUILD_TIME" \
+            --label org.opencontainers.image.title="$APP_NAME" \
+            --label org.opencontainers.image.version="$APP_VERSION" \
+            --label org.opencontainers.image.revision="$APP_COMMIT" \
+            --label org.opencontainers.image.created="$APP_BUILD_TIME" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            -t "$IMAGE" .
+
+      # ======================================================
+      # 5. AUTENTICAÇÃO NO GHCR
+      # ======================================================
+      # Autentica no GitHub Container Registry utilizando
+      # o token temporário disponibilizado pelo GitHub Actions.
+
       - name: Login GHCR
-        run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" \
-          | docker login ghcr.io \
-          -u ${{ github.actor }} \
-          --password-stdin
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # 📦 push imagem
+        run: |
+          set -euo pipefail
+
+          echo "$GHCR_TOKEN" \
+            | docker login ghcr.io \
+              -u "$GITHUB_ACTOR" \
+              --password-stdin
+
+      # ======================================================
+      # 6. PUBLICAÇÃO DA IMAGEM DOCKER
+      # ======================================================
+      # Publica a imagem compilada no GHCR utilizando
+      # exatamente a mesma versão incorporada ao Angular.
+
       - name: Push Docker Image
         run: |
-          docker push $IMAGE
+          set -euo pipefail
 
-      # 🔥 checkout repositório GitOps
+          docker push "$IMAGE"
+
+      # ======================================================
+      # 7. CHECKOUT DO REPOSITÓRIO GITOPS
+      # ======================================================
+      # Baixa o repositório responsável pelos manifests
+      # Kubernetes.
+      #
+      # Utiliza o Personal Access Token (GH_PAT), pois
+      # estamos acessando outro repositório.
+
       - name: Checkout app-cluster
-        run: |
-          rm -rf app-cluster
+        uses: actions/checkout@v4
+        with:
+          repository: samuelmelo98/app-cluster
+          token: ${{ secrets.GH_PAT }}
+          path: app-cluster
+          persist-credentials: true
 
-          git clone \
-          https://x-access-token:${{ secrets.GH_PAT }}@github.com/samuelmelo98/app-cluster.git
+      # ======================================================
+      # 8. ATUALIZAÇÃO DO GITOPS
+      # ======================================================
+      # Atualiza a referência da imagem no overlay de produção.
+      #
+      # O ArgoCD detectará posteriormente o novo commit
+      # e sincronizará o Deployment no Kubernetes.
 
-      # 🚀 atualiza GitOps
       - name: Atualizar GitOps
         run: |
-          set -e
+          set -euo pipefail
 
-          echo "🚀 Aplicação: $APP_NAME"
-          echo "📦 Imagem: $IMAGE"
+          echo "Aplicação: $APP_NAME"
+          echo "Imagem: $IMAGE"
 
-          cd app-cluster/k8s/overlays/prod/$APP_NAME
+          # Acessa o overlay de produção da aplicação.
+          cd "app-cluster/k8s/overlays/prod/$APP_NAME"
 
-          # atualiza imagem
-          kustomize edit set image IMAGE_PLACEHOLDER=$IMAGE
+          # Atualiza a imagem no kustomization.yaml.
+          kustomize edit set image "IMAGE_PLACEHOLDER=$IMAGE"
 
-          # git config
-          git config --global user.email "github-actions@github.com"
-          git config --global user.name "github-actions"
+          # Configura a identidade Git somente neste repositório.
+          # Evita alterar a configuração global do runner.
+          git config --local user.email "github-actions@github.com"
+          git config --local user.name "github-actions"
 
-          # remove credencial automática do github-actions
-          git config --global --unset-all http.https://github.com/.extraheader || true
+          # Adiciona o arquivo modificado ao stage.
+          git add kustomization.yaml
 
-          # commit
-          git add .
+          # Verifica se realmente houve alteração.
+          if git diff --cached --quiet; then
+            echo "Nenhuma alteração encontrada no GitOps."
+          else
 
-          git commit -m "deploy ${APP_NAME}:${{ github.event.inputs.version }}" \
-          || echo "Sem alterações"
+            # Registra a nova versão no histórico Git.
+            git commit -m "deploy ${APP_NAME}:${APP_VERSION}"
 
-          # força remote autenticado
-          git remote set-url origin \
-          https://x-access-token:${{ secrets.GH_PAT }}@github.com/samuelmelo98/app-cluster.git
+            # Publica a alteração no repositório GitOps.
+            git push
 
-          # push
-          git push
+          fi
 
-      # ✅ final
+      # ======================================================
+      # 9. RESUMO DA PUBLICAÇÃO
+      # ======================================================
+      # Exibe as informações da release no log e na página
+      # de resumo da execução do GitHub Actions.
+      #
+      # A sincronização do ArgoCD ocorre separadamente.
+
       - name: Finalizado
         run: |
-          echo "✅ GitOps atualizado"
-          echo "🤖 ArgoCD fará o deploy automaticamente"
+          echo "========================================"
+          echo "GitOps atualizado com sucesso"
+          echo "Aplicação: $APP_NAME"
+          echo "Versão: $APP_VERSION"
+          echo "Commit: $APP_COMMIT"
+          echo "Build: $APP_BUILD_TIME"
+          echo "Imagem: $IMAGE"
+          echo "ArgoCD fará a sincronização automaticamente"
+          echo "========================================"
 
+          {
+            echo "## Publicação Kubernetes"
+            echo ""
+            echo "| Propriedade | Valor |"
+            echo "|---|---|"
+            echo "| Aplicação | $APP_NAME |"
+            echo "| Versão | $APP_VERSION |"
+            echo "| Commit | $APP_COMMIT |"
+            echo "| Build UTC | $APP_BUILD_TIME |"
+            echo "| Imagem | $IMAGE |"
+            echo "| Ambiente | Produção |"
+            echo "| GitOps | Atualizado |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # ======================================================
+      # 10. ENCERRAMENTO DA SESSÃO DO GHCR
+      # ======================================================
+      # Executado mesmo se algum step anterior falhar.
+      # Evita manter credenciais do registry no runner próprio.
+
+      - name: Logout GHCR
+        if: always()
+        run: |
+          docker logout ghcr.io || true

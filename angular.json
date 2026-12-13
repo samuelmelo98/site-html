@@ -20,7 +20,12 @@
             "tsConfig": "tsconfig.app.json",
             "assets": ["src/favicon.ico", "src/assets"],
             "styles": ["src/styles.css"],
-            "scripts": []
+            "scripts": [],
+            "define": {
+              "APP_VERSION": "'dev'",
+              "APP_COMMIT": "'local'",
+              "APP_BUILD_TIME": "'local'"
+            }
           },
           "configurations": {
             "production": {

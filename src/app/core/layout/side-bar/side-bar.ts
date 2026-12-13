@@ -42,6 +42,8 @@ import {
   PERMISSOES,
 } from '../../../../app/features/security/model/permissoes';
 
+import { BUILD_INFO } from '../../config/build-info';
+
 @Component({
   selector: 'app-side-bar',
 
@@ -73,6 +75,8 @@ export class SideBar implements OnInit {
 
   readonly PERMISSOES =
     PERMISSOES;
+
+  readonly buildInfo = BUILD_INFO;
 
   userProfile =
     signal<UserProfile | null>(null);
