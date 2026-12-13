@@ -46,11 +46,19 @@
     @if (documentosOpen) { @if (documentosOpen) {
 
     <div class="ml-9 mt-1 space-y-1">
-      <a routerLink="/documentos" class="block py-1 text-sm text-white/80 hover:text-cyan-300">
+      <a
+        routerLink="/documentos"
+        routerLinkActive="text-cyan-300"
+        class="block py-1 text-sm text-white/80 hover:text-cyan-300"
+      >
         Consultar
       </a>
 
-      <a routerLink="/templates" class="block py-1 text-sm text-white/80 hover:text-cyan-300">
+      <a
+        routerLink="/templates"
+        routerLinkActive="text-cyan-300"
+        class="block py-1 text-sm text-white/80 hover:text-cyan-300"
+      >
         Templates
       </a>
 
@@ -60,6 +68,24 @@
         class="block py-1 text-sm text-white/80 hover:text-cyan-300"
       >
         Vendas Kotlin
+      </a>
+
+      <!-- OCR - Upload de imagens -->
+      <a
+        routerLink="/ocr/upload"
+        routerLinkActive="text-cyan-300"
+        class="block py-1 text-sm text-white/80 hover:text-cyan-300"
+      >
+        OCR - Upload de imagens
+      </a>
+
+      <!-- OCR - Pesquisa de imagens -->
+      <a
+        routerLink="/ocr/buscar"
+        routerLinkActive="text-cyan-300"
+        class="block py-1 text-sm text-white/80 hover:text-cyan-300"
+      >
+        OCR - Pesquisar imagens
       </a>
     </div>
 

@@ -1,0 +1,129 @@
+<div class="container">
+  <h1>Pesquisar imagens OCR</h1>
+
+  <p class="descricao">Localize imagens utilizando códigos, referências ou números de série.</p>
+
+  <section class="painel-pesquisa">
+    <div class="pesquisa">
+      <input
+        pInputText
+        type="text"
+        [(ngModel)]="codigo"
+        placeholder="Ex.: EAX65384004"
+        (keyup.enter)="pesquisar()"
+      />
+
+      <p-button
+        label="Pesquisar"
+        icon="pi pi-search"
+        [loading]="carregando()"
+        [disabled]="!codigo.trim() || carregando()"
+        (onClick)="pesquisar()"
+      />
+    </div>
+  </section>
+
+  @if (erro()) {
+
+  <div class="erro" role="alert">{{ erro() }}</div>
+
+  } @if (carregando()) {
+
+  <div class="mensagem">
+    <i class="pi pi-spin pi-spinner"></i>
+    Pesquisando imagens...
+  </div>
+
+  } @if (pesquisado()) {
+
+  <p class="total">{{ totalRecords() }} imagem(ns) encontrada(s).</p>
+
+  }
+
+  <div class="galeria">
+    @for (imagem of imagens(); track imagem.id) {
+
+    <article class="imagem-card">
+      <div class="miniatura-container">
+        @if (imagem.url; as url) {
+
+        <a
+          class="miniatura-link"
+          [href]="url"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Clique para abrir a imagem original"
+        >
+          <img class="miniatura" [src]="url" [alt]="imagem.nomeArquivo" />
+
+          <!-- IMAGEM AMPLIADA -->
+
+          <div class="ampliacao" aria-hidden="true">
+            <img [src]="url" alt="" />
+
+            <span>{{ imagem.nomeArquivo }}</span>
+          </div>
+        </a>
+
+        } @else if (imagem.falhaImagem) {
+
+        <div class="placeholder">
+          <i class="pi pi-exclamation-triangle"></i>
+
+          <span>Imagem indisponível</span>
+        </div>
+
+        } @else {
+
+        <div class="placeholder">
+          <i class="pi pi-spin pi-spinner"></i>
+
+          <span>Carregando...</span>
+        </div>
+
+        }
+      </div>
+
+      <div class="informacoes">
+        <strong>{{ imagem.nomeArquivo }}</strong>
+
+        <small>Imagem #{{ imagem.id }}</small>
+
+        <small> {{ imagem.criadoEm | date:'dd/MM/yyyy HH:mm' }} </small>
+
+        <p-tag
+          [value]="imagem.status"
+          [severity]="
+              imagem.status === 'PROCESSADO' ? 'success' :
+              imagem.status === 'ERRO' ? 'danger' :
+              imagem.status === 'PENDENTE' ? 'warn' : 'info'
+            "
+        />
+      </div>
+    </article>
+
+    } @empty { @if (pesquisado()) {
+
+    <div class="sem-resultados">
+      <i class="pi pi-search"></i>
+
+      <h3>Nenhuma imagem encontrada</h3>
+
+      <span>Tente pesquisar outro código.</span>
+    </div>
+
+    } }
+  </div>
+
+  @if (totalRecords() > 0) {
+
+  <p-paginator
+    [first]="first()"
+    [rows]="rows()"
+    [totalRecords]="totalRecords()"
+    [rowsPerPageOptions]="[12, 24, 48]"
+    (onPageChange)="paginar($event)"
+  />
+
+  }
+</div>

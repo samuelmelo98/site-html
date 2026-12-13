@@ -111,6 +111,32 @@ export const routes: Routes = [
     },
   },
 
+  {
+    path: 'ocr',
+
+    children: [
+      {
+        path: '',
+        redirectTo: 'buscar',
+        pathMatch: 'full',
+      },
+
+      {
+        path: 'upload',
+
+        loadComponent: () =>
+          import('./features/ocr/ocr-upload/ocr-upload').then((m) => m.OcrUpload),
+      },
+
+      {
+        path: 'buscar',
+
+        loadComponent: () =>
+          import('./features/ocr/ocr-buscar/ocr-buscar').then((m) => m.OcrBuscar),
+      },
+    ],
+  },
+
   /*
    * ROTA PADRÃO
    */

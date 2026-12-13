@@ -1,0 +1,92 @@
+<div class="container">
+  <h1>Upload de imagem OCR</h1>
+
+  <p class="descricao">Envie imagens para reconhecimento e indexação de códigos.</p>
+
+  <section class="painel">
+    <input #fileInput type="file" accept="image/*" hidden (change)="selecionarArquivo($event)" />
+
+    <div class="upload-area">
+      @if (preview(); as url) {
+
+      <img [src]="url" alt="Pré-visualização da imagem" class="preview" />
+
+      } @else {
+
+      <i class="pi pi-cloud-upload upload-icon"></i>
+
+      <h3>Selecione uma imagem</h3>
+
+      <span>Fotografias de placas, etiquetas e componentes</span>
+
+      } @if (arquivo(); as file) {
+
+      <strong>{{ file.name }}</strong>
+
+      }
+
+      <div class="acoes">
+        <p-button
+          label="Selecionar imagem"
+          icon="pi pi-folder-open"
+          severity="secondary"
+          [disabled]="enviando()"
+          (onClick)="fileInput.click()"
+        />
+
+        <p-button
+          label="Processar imagem"
+          icon="pi pi-upload"
+          [loading]="enviando()"
+          [disabled]="!arquivo() || enviando()"
+          (onClick)="upload()"
+        />
+
+        <p-button
+          label="Limpar"
+          icon="pi pi-trash"
+          severity="secondary"
+          [outlined]="true"
+          [disabled]="enviando()"
+          (onClick)="limpar()"
+        />
+      </div>
+    </div>
+
+    @if (imagem(); as item) {
+
+    <div class="status">
+      <strong>Imagem #{{ item.id }}</strong>
+
+      <span>{{ item.nomeArquivo }}</span>
+
+      @switch (item.status) { @case ('PENDENTE') {
+
+      <p-tag value="Aguardando processamento" severity="warn" />
+
+      } @case ('PROCESSANDO') {
+
+      <p-tag value="Processando" severity="info" />
+
+      <i class="pi pi-spin pi-spinner"></i>
+
+      } @case ('PROCESSADO') {
+
+      <p-tag value="Processado com sucesso" severity="success" />
+
+      <span>Imagem disponível para pesquisa.</span>
+
+      } @case ('ERRO') {
+
+      <p-tag value="Erro no processamento" severity="danger" />
+
+      } }
+    </div>
+
+    } @if (erro()) {
+
+    <div class="erro" role="alert">{{ erro() }}</div>
+
+    }
+  </section>
+</div>
