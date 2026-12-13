@@ -45,15 +45,15 @@
 
     @if (documentosOpen) {
 
-    <div class="ml-9 mt-1 space-y-1">
-      <a routerLink="/documentos" class="block py-1 text-sm text-white/80 hover:text-cyan-300">
-        Consultar
-      </a>
+      <div class="ml-9 mt-1 space-y-1">
+        <a routerLink="/documentos" class="block py-1 text-sm text-white/80 hover:text-cyan-300">
+          Consultar
+        </a>
 
-      <a routerLink="/templates" class="block py-1 text-sm text-white/80 hover:text-cyan-300">
-        Templates
-      </a>
-    </div>
+        <a routerLink="/templates" class="block py-1 text-sm text-white/80 hover:text-cyan-300">
+          Templates
+        </a>
+      </div>
 
     }
 
@@ -138,17 +138,17 @@
 
     @if (adminOpen) {
 
-    <div class="ml-9 mt-1 space-y-1">
-      <a routerLink="/config" class="block py-1 text-sm text-white/80 hover:text-cyan-300">
-        Configurações
-      </a>
+      <div class="ml-9 mt-1 space-y-1">
+        <a routerLink="/config" class="block py-1 text-sm text-white/80 hover:text-cyan-300">
+          Configurações
+        </a>
 
-      <a routerLink="/integracoes" class="block py-1 text-sm text-white/80 hover:text-cyan-300">
-        Integrações
-      </a>
+        <a routerLink="/integracoes" class="block py-1 text-sm text-white/80 hover:text-cyan-300">
+          Integrações
+        </a>
 
-      <a routerLink="/logs" class="block py-1 text-sm text-white/80 hover:text-cyan-300"> Logs </a>
-    </div>
+        <a routerLink="/logs" class="block py-1 text-sm text-white/80 hover:text-cyan-300"> Logs </a>
+      </div>
 
     }
   </nav>
@@ -157,6 +157,12 @@
   <div class="border-t border-white/10 p-3 text-center text-xs text-white/50">
     String Tecnologia
     <br />
-    v1.0.0
+    <span
+      [title]="'Commit: ' + buildInfo.commit +
+             ' | Build: ' + buildInfo.buildTime">
+
+    Frontend: {{ buildInfo.version }}
+
+  </span>
   </div>
 </aside>
