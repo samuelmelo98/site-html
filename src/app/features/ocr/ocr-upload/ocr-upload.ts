@@ -1,11 +1,11 @@
-import { Component, inject, signal, OnDestroy } from '@angular/core';
+import { Component, computed, inject, signal, OnDestroy } from '@angular/core';
 
-import { Subscription, timer, exhaustMap, takeWhile, finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 
-import { OcrApiService } from '../ocr-api.service';
+import { OcrMonitoramentoService } from '../ocr-monitoramento.service';
 import { ImagemDto } from '../ocr.model';
 
 @Component({
@@ -16,16 +16,23 @@ import { ImagemDto } from '../ocr.model';
   styleUrl: './ocr-upload.css',
 })
 export class OcrUpload implements OnDestroy {
-  private readonly service = inject(OcrApiService);
+  private readonly monitoramentoGlobal = inject(OcrMonitoramentoService);
 
   readonly arquivo = signal<File | null>(null);
   readonly preview = signal<string | null>(null);
-  readonly imagem = signal<ImagemDto | null>(null);
+  private readonly imagemSelecionada = signal<ImagemDto | null>(null);
+  readonly imagem = computed(() => {
+    const item = this.imagemSelecionada();
+    return item ? this.monitoramentoGlobal.acompanhamentos()[item.id]?.imagem ?? item : null;
+  });
 
   readonly enviando = signal(false);
   readonly erro = signal<string | null>(null);
+  readonly acompanhando = computed(() => {
+    const id = this.imagem()?.id;
+    return id !== undefined && !!this.monitoramentoGlobal.acompanhamentos()[id]?.ativo;
+  });
 
-  private monitoramento?: Subscription;
   private envio?: Subscription;
 
   selecionarArquivo(event: Event): void {
@@ -56,14 +63,13 @@ export class OcrUpload implements OnDestroy {
     this.enviando.set(true);
     this.erro.set(null);
 
-    this.envio = this.service
-      .upload(arquivo)
+    this.envio = this.monitoramentoGlobal
+      .enviar(arquivo)
       .pipe(finalize(() => this.enviando.set(false)))
       .subscribe({
         next: (imagem) => {
-          this.imagem.set(imagem);
+          this.imagemSelecionada.set(imagem);
           this.arquivo.set(null);
-          this.monitorar(imagem.id);
         },
 
         error: () => {
@@ -73,28 +79,12 @@ export class OcrUpload implements OnDestroy {
   }
 
   monitorar(id: number): void {
-    this.monitoramento?.unsubscribe();
-
-    this.monitoramento = timer(0, 2500)
-      .pipe(
-        exhaustMap(() => this.service.detalhe(id)),
-
-        takeWhile(
-          (imagem) => imagem.status === 'PENDENTE' || imagem.status === 'PROCESSANDO',
-          true,
-        ),
-      )
-      .subscribe({
-        next: (imagem) => this.imagem.set(imagem),
-
-        error: () => this.erro.set('Não foi possível consultar o status.'),
-      });
+    this.monitoramentoGlobal.reconectar(id);
   }
 
   limpar(): void {
     if (this.enviando()) return;
 
-    this.monitoramento?.unsubscribe();
 
     const url = this.preview();
 
@@ -104,13 +94,12 @@ export class OcrUpload implements OnDestroy {
 
     this.preview.set(null);
     this.arquivo.set(null);
-    this.imagem.set(null);
+    this.imagemSelecionada.set(null);
     this.erro.set(null);
   }
 
   ngOnDestroy(): void {
     this.envio?.unsubscribe();
-    this.monitoramento?.unsubscribe();
 
     const url = this.preview();
 

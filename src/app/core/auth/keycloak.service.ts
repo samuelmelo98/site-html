@@ -1,6 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject, Injector } from '@angular/core';
 import Keycloak from 'keycloak-js';
 import { environment } from '../../../environments/environment';
+import { OcrMonitoramentoService } from '../../features/ocr/ocr-monitoramento.service';
 
 @Injectable({ providedIn: 'root' })
 export class KeycloakService {
@@ -8,6 +9,7 @@ export class KeycloakService {
   private refreshInterval: ReturnType<typeof setInterval> | null = null;
   private initialized = false;
   private apiToken: string | null = null;
+  private readonly injector = inject(Injector);
 
   init(): Promise<boolean> {
     // Rotas públicas não devem inicializar o Keycloak
@@ -45,11 +47,15 @@ export class KeycloakService {
   }
 
   login() {
+    this.cancelarMonitoramentos();
+
     this.keycloak.login();
   }
 
   logout() {
     this.stopTokenRefresh();
+
+    this.cancelarMonitoramentos();
 
     this.keycloak.logout({
       redirectUri: window.location.origin,
@@ -123,5 +129,8 @@ export class KeycloakService {
 
   getApiToken(): string | null {
     return this.apiToken;
+  }
+  private cancelarMonitoramentos(): void {
+    this.injector.get(OcrMonitoramentoService).cancelarTodos();
   }
 }

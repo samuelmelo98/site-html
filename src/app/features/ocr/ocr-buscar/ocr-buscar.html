@@ -1,7 +1,7 @@
 <div class="container">
-  <h1>Pesquisar imagens OCR</h1>
+  <h1>Galeria de imagens OCR</h1>
 
-  <p class="descricao">Localize imagens utilizando códigos, referências ou números de série.</p>
+  <p class="descricao">Consulte as imagens cadastradas ou pesquise por código, referência ou número de série.</p>
 
   <section class="painel-pesquisa">
     <div class="pesquisa">
@@ -17,8 +17,17 @@
         label="Pesquisar"
         icon="pi pi-search"
         [loading]="carregando()"
-        [disabled]="!codigo.trim() || carregando()"
+        [disabled]="carregando()"
         (onClick)="pesquisar()"
+      />
+
+      <p-button
+        label="Limpar filtro"
+        icon="pi pi-times"
+        severity="secondary"
+        [outlined]="true"
+        [disabled]="carregando()"
+        (onClick)="limparFiltro()"
       />
     </div>
   </section>
@@ -31,12 +40,15 @@
 
   <div class="mensagem">
     <i class="pi pi-spin pi-spinner"></i>
-    Pesquisando imagens...
+    Carregando imagens...
   </div>
 
   } @if (pesquisado()) {
 
-  <p class="total">{{ totalRecords() }} imagem(ns) encontrada(s).</p>
+  <p class="total">
+    {{ totalRecords() }} imagem(ns) encontrada(s).
+    @if (filtroAtivo()) { Filtro: {{ filtroAtivo() }} }
+  </p>
 
   }
 
@@ -109,7 +121,11 @@
 
       <h3>Nenhuma imagem encontrada</h3>
 
-      <span>Tente pesquisar outro código.</span>
+      @if (filtroAtivo()) {
+        <span>Tente pesquisar outro código ou limpe o filtro.</span>
+      } @else {
+        <span>Nenhuma imagem cadastrada.</span>
+      }
     </div>
 
     } }
@@ -121,7 +137,6 @@
     [first]="first()"
     [rows]="rows()"
     [totalRecords]="totalRecords()"
-    [rowsPerPageOptions]="[12, 24, 48]"
     (onPageChange)="paginar($event)"
   />
 
