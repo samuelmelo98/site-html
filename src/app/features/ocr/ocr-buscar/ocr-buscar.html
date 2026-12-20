@@ -59,30 +59,30 @@
       <div class="miniatura-container">
         @if (imagem.url; as url) {
 
-        <a
+        <button
+          type="button"
           class="miniatura-link"
-          [href]="url"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Clique para abrir a imagem original"
+          (click)="abrirOriginal(imagem, originalDialog)"
+          [attr.aria-label]="'Abrir original: ' + imagem.nomeArquivo"
+          title="Passe o mouse para ampliar a miniatura; clique para abrir o original"
         >
-          <img class="miniatura" [src]="url" [alt]="imagem.nomeArquivo" />
+          <img class="miniatura" [src]="url" [alt]="imagem.nomeArquivo" decoding="async" />
 
-          <!-- IMAGEM AMPLIADA -->
-
-          <div class="ampliacao" aria-hidden="true">
+          <!-- O hover usa somente a miniatura; não dispara download. -->
+          <span class="ampliacao" aria-hidden="true">
             <img [src]="url" alt="" />
-
             <span>{{ imagem.nomeArquivo }}</span>
-          </div>
-        </a>
+          </span>
+        </button>
 
         } @else if (imagem.falhaImagem) {
 
         <div class="placeholder">
           <i class="pi pi-exclamation-triangle"></i>
 
-          <span>Imagem indisponível</span>
+          <span>Miniatura indisponível</span>
+          <button type="button" class="abrir-falha"
+                  (click)="abrirOriginal(imagem, originalDialog)">Abrir original</button>
         </div>
 
         } @else {
@@ -142,3 +142,34 @@
 
   }
 </div>
+
+<!-- O original é solicitado apenas quando o usuário abre o diálogo. -->
+<dialog #originalDialog class="dialog-original" (close)="fecharOriginal()"
+        aria-labelledby="titulo-original">
+  @if (originalSelecionado(); as imagem) {
+    <div class="dialog-cabecalho">
+      <h2 id="titulo-original">{{ imagem.nomeArquivo }}</h2>
+      <button type="button" class="dialog-fechar" autofocus
+              (click)="originalDialog.close()" aria-label="Fechar imagem original">
+        <i class="pi pi-times" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="dialog-corpo">
+      @if (carregandoOriginal()) {
+        <div class="mensagem" role="status">
+          <i class="pi pi-spin pi-spinner"></i>
+          Carregando imagem original...
+        </div>
+      } @else if (erroOriginal(); as erro) {
+        <p class="erro" role="alert">{{ erro }}</p>
+        <p-button label="Tentar novamente" icon="pi pi-refresh"
+                  (onClick)="abrirOriginal(imagem, originalDialog)" />
+      } @else if (originalUrl(); as original) {
+        <img class="imagem-original" [src]="original" [alt]="imagem.nomeArquivo" />
+        <a class="abrir-falha" [href]="original" target="_blank" rel="noopener noreferrer">
+          Abrir em tamanho original
+        </a>
+      }
+    </div>
+  }
+</dialog>
