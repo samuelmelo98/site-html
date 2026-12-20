@@ -59,6 +59,14 @@
       <strong>Imagem #{{ item.id }}</strong>
 
       <span>{{ item.nomeArquivo }}</span>
+      @if (item.status === 'PENDENTE' || item.status === 'PROCESSANDO') {
+        @if (acompanhando()) {
+          <span>Processamento em segundo plano. Você pode navegar ou enviar outra imagem.</span>
+        } @else {
+          <p-button label="Reconectar acompanhamento" icon="pi pi-refresh"
+            severity="secondary" (onClick)="monitorar(item.id)" />
+        }
+      }
 
       @switch (item.status) { @case ('PENDENTE') {
 

@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnDestroy } from '@angular/core';
+import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
@@ -25,7 +25,7 @@ interface ImagemResultado extends ImagemDto {
   templateUrl: './ocr-buscar.html',
   styleUrl: './ocr-buscar.css',
 })
-export class OcrBuscar implements OnDestroy {
+export class OcrBuscar implements OnInit, OnDestroy {
   private readonly service = inject(OcrApiService);
 
   codigo = '';
@@ -37,26 +37,29 @@ export class OcrBuscar implements OnDestroy {
 
   readonly totalRecords = signal(0);
   readonly first = signal(0);
-  readonly rows = signal(12);
+  readonly rows = signal(5);
 
-  private codigoPesquisado = '';
+  readonly filtroAtivo = signal('');
 
   private pesquisaSubscription?: Subscription;
   private imagensSubscription?: Subscription;
 
-  pesquisar(): void {
-    const codigo = this.codigo.trim();
-
-    if (!codigo) return;
-
-    this.codigoPesquisado = codigo;
-
+  ngOnInit(): void {
     this.buscarPagina(0);
   }
 
-  buscarPagina(page: number): void {
-    if (!this.codigoPesquisado) return;
+  pesquisar(): void {
+    this.filtroAtivo.set(this.codigo.trim());
+    this.totalRecords.set(0);
+    this.buscarPagina(0);
+  }
 
+  limparFiltro(): void {
+    this.codigo = '';
+    this.pesquisar();
+  }
+
+  buscarPagina(page: number): void {
     this.pesquisaSubscription?.unsubscribe();
     this.imagensSubscription?.unsubscribe();
 
@@ -65,12 +68,15 @@ export class OcrBuscar implements OnDestroy {
     this.carregando.set(true);
     this.erro.set(null);
     this.pesquisado.set(false);
-    this.totalRecords.set(0);
 
     this.first.set(page * this.rows());
 
-    this.pesquisaSubscription = this.service
-      .buscar(this.codigoPesquisado, page, this.rows())
+    const filtro = this.filtroAtivo();
+    const consulta = filtro
+      ? this.service.buscar(filtro, page, this.rows())
+      : this.service.listar(page);
+
+    this.pesquisaSubscription = consulta
       .pipe(finalize(() => this.carregando.set(false)))
       .subscribe({
         next: (resposta) => {
@@ -90,7 +96,8 @@ export class OcrBuscar implements OnDestroy {
         },
 
         error: () => {
-          this.erro.set('Não foi possível realizar a pesquisa.');
+          this.totalRecords.set(0);
+          this.erro.set('Não foi possível carregar as imagens.');
         },
       });
   }
@@ -116,7 +123,7 @@ export class OcrBuscar implements OnDestroy {
               ),
             ),
 
-          4,
+          2,
         ),
       )
       .subscribe((resultado) => {
@@ -135,8 +142,6 @@ export class OcrBuscar implements OnDestroy {
   }
 
   paginar(event: { page?: number; rows?: number; first?: number }): void {
-    this.rows.set(event.rows ?? 12);
-
     const page = event.page ?? Math.floor((event.first ?? 0) / this.rows());
 
     this.buscarPagina(page);

@@ -10,13 +10,21 @@ import { KeycloakService } from './core/auth/keycloak.service';
 import { ShellComponent } from './core/layout/shell/shell.component';
 
 import { AuthStore } from './features/security/store/auth.store';
+import { OcrNotificacoesComponent } from './features/ocr/ocr-notificacoes.component';
 
 @Component({
   selector: 'app-root',
 
   standalone: true,
 
-  imports: [MatCardModule, MatToolbarModule, ShellComponent, ToastModule, ConfirmDialogModule],
+  imports: [
+    MatCardModule,
+    MatToolbarModule,
+    ShellComponent,
+    ToastModule,
+    ConfirmDialogModule,
+    OcrNotificacoesComponent,
+  ],
 
   templateUrl: './app.component.html',
 
