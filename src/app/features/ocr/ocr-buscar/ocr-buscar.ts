@@ -3,7 +3,7 @@ import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 
-import { Subscription, from, mergeMap, map, catchError, of, finalize } from 'rxjs';
+import { Subscription, from, mergeMap, map, catchError, of, finalize, tap, timeout, Observable } from 'rxjs';
 
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -43,6 +43,17 @@ export class OcrBuscar implements OnInit, OnDestroy {
 
   private pesquisaSubscription?: Subscription;
   private imagensSubscription?: Subscription;
+  private originalSubscription?: Subscription;
+
+  // Cache limitado ao ciclo de vida da galeria: nada em storage global.
+  private readonly cacheMiniaturas = new Map<string, { blob: Blob; expiraEm: number }>();
+  private readonly cacheLimite = 25;
+  private readonly cacheTtl = 10 * 60_000;
+
+  readonly originalSelecionado = signal<ImagemDto | null>(null);
+  readonly originalUrl = signal<string | null>(null);
+  readonly carregandoOriginal = signal(false);
+  readonly erroOriginal = signal<string | null>(null);
 
   ngOnInit(): void {
     this.buscarPagina(0);
@@ -107,7 +118,7 @@ export class OcrBuscar implements OnInit, OnDestroy {
       .pipe(
         mergeMap(
           (imagem) =>
-            this.service.arquivo(imagem.id).pipe(
+            this.obterMiniatura(imagem).pipe(
               map((blob) => ({
                 id: imagem.id,
                 url: URL.createObjectURL(blob),
@@ -141,6 +152,65 @@ export class OcrBuscar implements OnInit, OnDestroy {
       });
   }
 
+  private obterMiniatura(imagem: ImagemDto): Observable<Blob> {
+    const chave = `${imagem.id}:${imagem.criadoEm}`;
+    const existente = this.cacheMiniaturas.get(chave);
+    if (existente) {
+      this.cacheMiniaturas.delete(chave);
+      if (existente.expiraEm > Date.now()) {
+        this.cacheMiniaturas.set(chave, existente);
+        return of(existente.blob);
+      }
+    }
+
+    return this.service.miniatura(imagem.id).pipe(
+      timeout(45_000),
+      tap((blob) => {
+        if (!blob.size || !blob.type.startsWith('image/')) {
+          throw new Error('Miniatura inválida');
+        }
+        this.cacheMiniaturas.set(chave, { blob, expiraEm: Date.now() + this.cacheTtl });
+        while (this.cacheMiniaturas.size > this.cacheLimite) {
+          const maisAntiga = this.cacheMiniaturas.keys().next();
+          if (maisAntiga.done) break;
+          this.cacheMiniaturas.delete(maisAntiga.value);
+        }
+      }),
+    );
+  }
+
+  abrirOriginal(imagem: ImagemDto, dialog: HTMLDialogElement): void {
+    this.fecharOriginal();
+    this.originalSelecionado.set(imagem);
+    if (!dialog.open) dialog.showModal();
+    this.carregandoOriginal.set(true);
+
+    this.originalSubscription = this.service.arquivo(imagem.id).pipe(
+      timeout(90_000),
+      finalize(() => this.carregandoOriginal.set(false)),
+    ).subscribe({
+      next: (blob) => {
+        if (!blob.size || !blob.type.startsWith('image/')) {
+          this.erroOriginal.set('Arquivo original inválido.');
+          return;
+        }
+        this.originalUrl.set(URL.createObjectURL(blob));
+      },
+      error: () => this.erroOriginal.set('Não foi possível carregar a imagem original.'),
+    });
+  }
+
+  fecharOriginal(): void {
+    this.originalSubscription?.unsubscribe();
+    this.originalSubscription = undefined;
+    const url = this.originalUrl();
+    if (url) URL.revokeObjectURL(url);
+    this.originalUrl.set(null);
+    this.originalSelecionado.set(null);
+    this.carregandoOriginal.set(false);
+    this.erroOriginal.set(null);
+  }
+
   paginar(event: { page?: number; rows?: number; first?: number }): void {
     const page = event.page ?? Math.floor((event.first ?? 0) / this.rows());
 
@@ -160,6 +230,8 @@ export class OcrBuscar implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.pesquisaSubscription?.unsubscribe();
     this.imagensSubscription?.unsubscribe();
+    this.fecharOriginal();
+    this.cacheMiniaturas.clear();
 
     this.liberarImagens();
   }

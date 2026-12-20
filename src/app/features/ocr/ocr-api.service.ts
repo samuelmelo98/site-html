@@ -89,6 +89,13 @@ export class OcrApiService {
     });
   }
 
+  miniatura(id: number): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/${id}/miniatura`, {
+      responseType: 'blob',
+      context: new HttpContext().set(SKIP_GLOBAL_LOADER, true),
+    });
+  }
+
   arquivo(id: number): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/${id}/arquivo`, {
       responseType: 'blob',

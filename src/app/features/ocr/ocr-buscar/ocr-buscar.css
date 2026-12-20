@@ -55,6 +55,12 @@
   width: 100%;
   height: 100%;
   cursor: zoom-in;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: inherit;
+  color: inherit;
+  font: inherit;
 }
 
 .miniatura {
@@ -74,7 +80,7 @@
 
   transform: translate(-50%, -50%) scale(0.95);
 
-  width: min(1000px, 85vw);
+  width: min(650px, 85vw);
 
   padding: 12px;
 
@@ -191,4 +197,68 @@
   .miniatura-container {
     height: 150px;
   }
+}
+
+/* Dialogo nativo: foco, tecla Esc e bloqueio de interacao externa. */
+.dialog-original {
+  width: min(1100px, 94vw);
+  max-width: 94vw;
+  max-height: 92vh;
+  padding: 0;
+  overflow: auto;
+  color: var(--p-text-color);
+  background: var(--p-content-background);
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 12px;
+}
+
+.dialog-original::backdrop {
+  background: rgba(0, 0, 0, 0.60);
+}
+
+.dialog-cabecalho {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+
+.dialog-cabecalho h2 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.dialog-fechar {
+  cursor: pointer;
+  border: 0;
+  border-radius: 6px;
+  padding: 10px;
+  color: inherit;
+  background: transparent;
+}
+
+.dialog-corpo {
+  padding: 1rem;
+  text-align: center;
+}
+
+.imagem-original {
+  display: block;
+  width: 100%;
+  max-height: 73vh;
+  object-fit: contain;
+  margin-bottom: 12px;
+}
+
+.abrir-falha {
+  background: transparent;
+  border: 0;
+  padding: 4px;
+  cursor: pointer;
+  color: var(--p-primary-color);
+  font: inherit;
+  text-decoration: underline;
 }
